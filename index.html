@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GBA Web Player</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <strong class="brand">GBA Web Player</strong>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="play" aria-selected="true">Play</button>
+      <button role="tab" data-tab="randomizer">Randomizer</button>
+      <button role="tab" data-tab="controls">Controls</button>
+      <button role="tab" data-tab="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PLAY -->
+    <section id="tab-play" class="panel active">
+      <div class="toolbar">
+        <label class="btn primary">Open ROM<input type="file" id="romInput" accept=".gba,.zip,.7z" hidden></label>
+        <button class="btn" id="pauseBtn" disabled>Pause</button>
+        <button class="btn" id="resetBtn" disabled>Reset</button>
+        <button class="btn" id="ffBtn" disabled title="Toggle fast-forward">Fast-forward: off</button>
+        <span class="spacer"></span>
+        <select id="slotSelect" aria-label="Save state slot">
+          <option value="1">Slot 1</option><option value="2">Slot 2</option>
+          <option value="3">Slot 3</option><option value="4">Slot 4</option>
+        </select>
+        <button class="btn" id="saveStateBtn" disabled>Save state</button>
+        <button class="btn" id="loadStateBtn" disabled>Load state</button>
+        <button class="btn" id="fullscreenBtn">Fullscreen</button>
+      </div>
+
+      <div id="screenWrap" class="screen-wrap">
+        <canvas id="screen" width="240" height="160"></canvas>
+        <div id="dropHint" class="drop-hint">
+          <p><strong>Open your ROM to start</strong></p>
+          <p>Drop a .gba file here or use “Open ROM”. It's read in your browser and never uploaded.</p>
+        </div>
+        <div id="toast" class="toast" hidden></div>
+      </div>
+
+      <div id="touchPad" class="touch" aria-hidden="true">
+        <div class="dpad">
+          <button data-btn="Up" class="up">▲</button><button data-btn="Left" class="left">◀</button>
+          <button data-btn="Right" class="right">▶</button><button data-btn="Down" class="down">▼</button>
+        </div>
+        <div class="mid">
+          <button data-btn="L" class="sh">L</button><button data-btn="R" class="sh">R</button>
+          <button data-btn="Select" class="sm">Select</button><button data-btn="Start" class="sm">Start</button>
+          <button data-action="ff" class="sm">⏩</button>
+        </div>
+        <div class="ab"><button data-btn="B" class="b">B</button><button data-btn="A" class="a">A</button></div>
+      </div>
+
+      <div class="files">
+        <button class="btn" id="exportSaveBtn" disabled>Download save (.sav)</button>
+        <label class="btn">Import save / state<input type="file" id="saveInput" accept=".sav,.ss0,.ss1,.ss2,.ss3,.ss4,.ss5,.ss6,.ss7,.ss8,.ss9" hidden></label>
+        <span id="status" class="muted">Loading emulator…</span>
+      </div>
+    </section>
+
+    <!-- RANDOMIZER -->
+    <section id="tab-randomizer" class="panel">
+      <h2>Randomizer</h2>
+      <p class="muted">Works with the US English Emerald ROM (game code BPEE, revision 0). Your ROM is edited in the browser; the original file isn't changed.</p>
+      <form id="randForm" class="form">
+        <label>ROM
+          <input type="file" id="randRom" accept=".gba">
+          <small id="randRomInfo" class="muted">If you've opened a ROM on the Play tab, that one is used.</small>
+        </label>
+        <label>Seed
+          <span class="row"><input type="text" id="seed" placeholder="leave blank for random"><button type="button" class="btn" id="seedBtn">New seed</button></span>
+        </label>
+        <label>Wild Pokémon
+          <select id="wildMode">
+            <option value="slot">Random in every slot</option>
+            <option value="area">Same swap within each area</option>
+            <option value="global">Same swap everywhere (1-to-1)</option>
+            <option value="off">Unchanged</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="randStarters" checked> Randomize starters</label>
+        <label class="check"><input type="checkbox" id="randTrainers" checked> Randomize trainer teams</label>
+        <label class="check"><input type="checkbox" id="similarStrength" checked> Keep similar strength (by base stat total)</label>
+        <label class="check"><input type="checkbox" id="noLegendaries" checked> No legendaries</label>
+        <label>Trainer level boost: <output id="boostOut">0%</output>
+          <input type="range" id="levelBoost" min="0" max="100" step="5" value="0">
+        </label>
+        <div class="row">
+          <button type="submit" class="btn primary">Randomize &amp; play</button>
+          <button type="button" class="btn" id="randDownload">Randomize &amp; download</button>
+        </div>
+        <p id="randResult" class="muted"></p>
+      </form>
+    </section>
+
+    <!-- CONTROLS -->
+    <section id="tab-controls" class="panel">
+      <h2>Controls</h2>
+      <p class="muted">Click a key, then press the new key. Esc cancels. Gamepads work automatically.</p>
+      <table class="binds"><tbody id="bindTable"></tbody></table>
+      <div class="row">
+        <button class="btn" id="resetBinds">Reset to defaults</button>
+        <label class="check"><input type="checkbox" id="showTouch"> Show touch controls</label>
+      </div>
+      <h3>Gamepad</h3>
+      <p id="padStatus" class="muted">No gamepad detected. Press any button on it.</p>
+      <p class="muted">D-pad/left stick · A/B (bottom/right face) · L/R shoulders · Start/Select · right trigger = fast-forward (hold) · left trigger = rewind (hold)</p>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="panel">
+      <h2>Settings</h2>
+      <form id="settingsForm" class="form">
+        <h3>Speed</h3>
+        <label>Fast-forward speed
+          <select id="ffSpeed"><option>2</option><option selected>3</option><option>4</option><option>6</option><option>8</option><option value="16">Max (16×)</option></select>
+        </label>
+        <label>Fast-forward key mode
+          <select id="ffMode"><option value="hold">Hold</option><option value="toggle">Toggle</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="ffMute"> Mute sound while fast-forwarding</label>
+        <label class="check"><input type="checkbox" id="rewind" checked> Enable rewind (hold the rewind key)</label>
+
+        <h3>Video</h3>
+        <label>Scaling
+          <select id="scaleMode"><option value="fit">Fit to window</option><option value="integer">Whole-number scale only</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="smooth"> Smooth pixels</label>
+        <label class="check"><input type="checkbox" id="fps"> Show FPS counter</label>
+        <label>Frame skip <input type="number" id="frameSkip" min="0" max="10" value="0"></label>
+
+        <h3>Audio</h3>
+        <label>Volume: <output id="volOut">100%</output><input type="range" id="volume" min="0" max="200" step="5" value="100"></label>
+
+        <h3>Saving</h3>
+        <label class="check"><input type="checkbox" id="autoState" checked> Auto-save state every 30 seconds</label>
+        <label class="check"><input type="checkbox" id="restoreState" checked> Resume from the auto-save when a game opens</label>
+      </form>
+      <p class="muted small">Emulation by <a href="https://mgba.io" target="_blank" rel="noopener">mGBA</a> (MPL-2.0). Games, saves and settings stay in this browser.</p>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
