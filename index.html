@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N64 Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but tidy, a console you hold.
+   IDEA: the cartridge slot of a home console: drop a cart in, it plays.
+   PICTURE: the screen itself, in a charcoal housing with four coloured buttons.
+   COLOUR and TYPE: charcoal shell, N64-style red/yellow/green/blue accents; Rubik.
+   LAYOUT: title row, big screen, controls card underneath. */
+:root{color-scheme:dark;--bg:#16171c;--shell:#24262e;--edge:#33363f;--ink:#eceef3;--mute:#a3a8b5;--red:#e5383b;--yel:#f5c518;--grn:#22a95b;--blu:#2f6fe4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#2b2e38,var(--bg));color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-bottom:18px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.dots{display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;display:block}
+.sub{color:var(--mute);margin:0;flex-basis:100%}
+.shell{background:linear-gradient(180deg,#2c2f38,var(--shell));border:1px solid var(--edge);border-radius:22px;padding:clamp(10px,1.6vw,18px);box-shadow:0 30px 60px -20px #000a,inset 0 1px 0 #ffffff14}
+.screen{position:relative;aspect-ratio:4/3;max-height:78vh;margin:0 auto;background:#000;border-radius:12px;overflow:hidden}
+#game{position:absolute;inset:0}
+.slot{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:repeating-linear-gradient(135deg,#0c0d10 0 18px,#101116 18px 36px);border:3px dashed transparent;border-radius:12px;transition:border-color .15s,background .15s}
+.slot.drag{border-color:var(--yel);background:#1a1b10}
+.slot h2{font-size:clamp(22px,3vw,30px);margin:14px 0 6px;font-weight:800}
+.slot p{color:var(--mute);margin:0 auto 18px;max-width:46ch}
+.cart{width:min(160px,40vw);height:auto}
+.btn{appearance:none;border:0;border-radius:999px;background:var(--yel);color:#1b1600;font:600 17px Rubik,sans-serif;padding:12px 26px;min-height:44px;cursor:pointer;box-shadow:0 4px 0 #b38f00}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b38f00}
+.btn:focus-visible,.ghost:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ghost{appearance:none;background:transparent;color:var(--ink);border:1px solid var(--edge);border-radius:999px;font:600 15px Rubik,sans-serif;padding:10px 18px;min-height:44px;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;color:var(--mute);font-size:15px}
+.bar .name{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.err{color:#ff8a8a}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:22px}
+.card{background:var(--shell);border:1px solid var(--edge);border-radius:16px;padding:18px 20px}
+.card h3{margin:0 0 10px;font-size:18px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+.keys dt{white-space:nowrap}.keys dd{margin:0;color:var(--mute)}
+kbd{display:inline-block;min-width:28px;text-align:center;background:#1a1b21;border:1px solid var(--edge);border-bottom-width:3px;border-radius:6px;padding:1px 7px;font:600 14px Rubik,sans-serif;color:var(--ink)}
+.card p,.card li{color:var(--mute);margin:0 0 8px}
+.card ul{padding-left:18px;margin:0}
+small{color:var(--mute)}
+a{color:#8fb4ff}
+@media(max-width:600px){.screen{aspect-ratio:auto;height:62vh}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>N64 Player</h1>
+    <div class="dots" aria-hidden="true"><i style="background:var(--red)"></i><i style="background:var(--yel)"></i><i style="background:var(--grn)"></i><i style="background:var(--blu)"></i></div>
+    <p class="sub">Load a Nintendo 64 game file you own and play it here. Your file stays on your device and is never uploaded.</p>
+  </header>
+
+  <div class="shell">
+    <div class="screen">
+      <div id="game"></div>
+      <label class="slot" id="slot" for="file">
+        <div>
+          <svg class="cart" viewBox="0 0 160 120" aria-hidden="true">
+            <rect x="14" y="8" width="132" height="104" rx="10" fill="#3a3d47"/>
+            <rect x="14" y="8" width="132" height="10" rx="5" fill="#4a4e5a"/>
+            <rect x="34" y="28" width="92" height="56" rx="6" fill="#1d1f25"/>
+            <rect x="40" y="34" width="80" height="44" rx="4" fill="url(#lab)"/>
+            <rect x="30" y="96" width="100" height="16" fill="#2b2d35"/>
+            <g fill="#4a4e5a"><rect x="38" y="100" width="6" height="12"/><rect x="52" y="100" width="6" height="12"/><rect x="66" y="100" width="6" height="12"/><rect x="80" y="100" width="6" height="12"/><rect x="94" y="100" width="6" height="12"/><rect x="108" y="100" width="6" height="12"/></g>
+            <defs><linearGradient id="lab" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e5383b"/><stop offset=".35" stop-color="#f5c518"/><stop offset=".65" stop-color="#22a95b"/><stop offset="1" stop-color="#2f6fe4"/></linearGradient></defs>
+          </svg>
+          <h2>Insert a game</h2>
+          <p>Drop your game file here, or choose it. Works with .z64, .n64 and .v64 files, and with .zip, .7z or .rar archives that hold one.</p>
+          <span class="btn" role="button" tabindex="0" id="pick">Choose game file</span>
+          <input type="file" id="file" hidden accept=".z64,.n64,.v64,.rom,.bin,.zip,.7z,.rar">
+        </div>
+      </label>
+    </div>
+    <div class="bar" id="bar">
+      <span id="status">No game loaded.</span>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h3>Keyboard</h3>
+      <dl class="keys">
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Control stick</dd>
+        <dt><kbd>L</kbd></dt><dd>A button</dd>
+        <dt><kbd>K</kbd></dt><dd>B button</dd>
+        <dt><kbd>Space</kbd></dt><dd>Z trigger</dd>
+        <dt><kbd>E</kbd> <kbd>Q</kbd></dt><dd>R and L shoulders</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Start</dd>
+        <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>C buttons</dd>
+        <dt><kbd>T</kbd><kbd>F</kbd><kbd>G</kbd><kbd>H</kbd></dt><dd>D-pad</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Gamepad and touch</h3>
+      <p>Plug in a USB or Bluetooth controller and press a button. It is picked up automatically. On a phone or tablet, on-screen buttons appear over the game.</p>
+      <p>To change any key, open the emulator's settings (the gear in the bottom bar) and pick Control Settings.</p>
+    </div>
+    <div class="card">
+      <h3>Saving</h3>
+      <ul>
+        <li>In-game saves are kept in this browser, linked to the game's name.</li>
+        <li>Save states: use the bottom bar of the emulator to save and load a snapshot at any moment.</li>
+        <li>Clearing browser data erases saves.</li>
+      </ul>
+    </div>
+  </div>
+  <p><small>Powered by <a href="https://github.com/EmulatorJS/EmulatorJS">EmulatorJS</a> and the mupen64plus-next core (GPL-3.0). Only play games you own.</small></p>
+</div>
+
+<script>
+{
+  const slot = document.getElementById('slot');
+  const input = document.getElementById('file');
+  const pick = document.getElementById('pick');
+  const status = document.getElementById('status');
+  const bar = document.getElementById('bar');
+  const okExt = /\.(z64|n64|v64|rom|bin|zip|7z|rar)$/i;
+  let started = false;
+
+  pick.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  input.addEventListener('change', () => { if (input.files[0]) start(input.files[0]); });
+  ['dragenter','dragover'].forEach(t => slot.addEventListener(t, e => { e.preventDefault(); slot.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(t => slot.addEventListener(t, e => { e.preventDefault(); slot.classList.remove('drag'); }));
+  slot.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) start(f); });
+
+  const k = (key, pad) => pad ? { value: key, value2: pad } : { value: key };
+  const controls = {
+    0: {
+      0: k('l', 'BUTTON_1'), 1: k('k', 'BUTTON_3'), 3: k('enter', 'START'),
+      4: k('t', 'DPAD_UP'), 5: k('g', 'DPAD_DOWN'), 6: k('f', 'DPAD_LEFT'), 7: k('h', 'DPAD_RIGHT'),
+      10: k('q', 'LEFT_TOP_SHOULDER'), 11: k('e', 'RIGHT_TOP_SHOULDER'), 12: k('space', 'LEFT_BOTTOM_SHOULDER'),
+      16: k('d', 'LEFT_STICK_X:+1'), 17: k('a', 'LEFT_STICK_X:-1'), 18: k('s', 'LEFT_STICK_Y:+1'), 19: k('w', 'LEFT_STICK_Y:-1'),
+      20: k('right arrow', 'RIGHT_STICK_X:+1'), 21: k('left arrow', 'RIGHT_STICK_X:-1'),
+      22: k('down arrow', 'RIGHT_STICK_Y:+1'), 23: k('up arrow', 'RIGHT_STICK_Y:-1'),
+      24: k('1'), 25: k('2'), 26: k('3')
+    }, 1: {}, 2: {}, 3: {}
+  };
+
+  function start(file) {
+    if (started) return;
+    if (!okExt.test(file.name)) {
+      status.className = 'err';
+      status.textContent = 'That file type is not supported. Pick a .z64, .n64, .v64, .zip, .7z or .rar file.';
+      return;
+    }
+    started = true;
+    slot.remove();
+    status.className = '';
+    status.innerHTML = 'Playing <span class="name"></span> <span>(' + (file.size / 1048576).toFixed(1) + ' MB)</span>';
+    status.querySelector('.name').textContent = file.name;
+    const again = document.createElement('button');
+    again.className = 'ghost';
+    again.textContent = 'Load a different game';
+    again.addEventListener('click', () => location.reload());
+    bar.appendChild(again);
+
+    window.EJS_player = '#game';
+    window.EJS_core = 'n64';
+    window.EJS_pathtodata = new URL('data/', location.href).href;
+    window.EJS_gameUrl = file;
+    window.EJS_gameName = file.name.replace(/\.[^.]+$/, '');
+    window.EJS_startOnLoaded = true;
+    window.EJS_color = '#f5c518';
+    window.EJS_defaultControls = controls;
+    window.EJS_DEBUG_XX = true; // load the unminified runtime files shipped in data/src
+    window.EJS_threads = false;
+    window.EJS_unpackedCore = true; // core files live unpacked in data/cores/
+    const s = document.createElement('script');
+    s.src = 'data/loader.js';
+    document.body.appendChild(s);
+  }
+}
+</script>
+</body>
+</html>
